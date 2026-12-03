@@ -1,0 +1,91 @@
+# Quick start for students
+
+You are implementing **one Rummikub player** as a command-line program. The full
+interface spec is [`PROTOCOL.md`](PROTOCOL.md) — read it first. This page is the
+short version.
+
+## 1. Pick a starter
+
+The course repo has working minimal players in `examples/`:
+
+| Directory | Language | Notes |
+|---|---|---|
+| `examples/python/` | Python 3, stdlib only | easiest |
+| `examples/persistent-python/` | Python 3 | persistent mode (process stays alive per game) |
+| `examples/c/` | C | vendored cJSON in `vendor/` |
+| `examples/cpp/` | C++17 | vendored nlohmann/json in `vendor/` |
+
+Copy one, rename it, and replace the strategy with your own algorithm.
+
+## 2. Test locally
+
+From the example's directory:
+
+```bash
+bash run.sh < ../demo-input.json
+```
+
+You should get one JSON document back — the minimal starter always draws:
+`{"draw": true}`.
+
+## 3. Submit
+
+Log in at the course leaderboard URL with your **name + token** (issued by the
+instructor), then on the **Submit** page upload:
+
+- a **zip** containing `run.sh` at its root (any language — `run.sh` reads one
+  JSON turn from stdin and writes one JSON move to stdout), or
+- a single **`.py`** file (auto-wrapped), or paste Python code.
+
+For compiled languages, package from your project directory so `run.sh` lands at
+the zip root:
+
+```bash
+cd my-player        # contains run.sh, player.c, vendor/...
+zip -r ../submission.zip .
+```
+
+Only your **latest** submission is active. You can see all your submissions on
+**My submissions**.
+
+## 4. Play
+
+The instructor runs tournament **rounds** (round-robin: you play everyone). After
+a round, check the **Leaderboard** for scores and **Games** → replay to inspect
+every turn of every game — your move, its legality, and how long it took.
+
+## Rules of the game (enforced server-side)
+
+- Board sets: runs (3–13 same color, consecutive) or groups (3–4 same number,
+  distinct colors); jokers are wild.
+- First play must put ≥ 30 points from your hand on the board.
+- Tiles are conserved; you may rearrange existing sets.
+- Each turn you get a wall-clock time limit (currently **1.0 s**) and a core cap
+  (currently **2 cores**, hard on the server). Timeout / crash / illegal move /
+  malformed output ⇒ turn forfeited + penalty draw (currently 1 tile).
+- In persistent mode (`runner.mode: "persistent"`) your process is frozen
+  between your turns; flush after every message.
+
+## Tips
+
+- stdout must contain **exactly one JSON document**; debug output goes to stderr.
+- Use the JSON library in your language (see `examples/`); never hand-build JSON.
+- Compiled languages: compile once into `$TMPDIR` and cache the binary there
+  (see `examples/c/run.sh`) so compile time isn't charged to every turn.
+- The replay page shows the exact stdin your program received — use it to debug.
+
+## First milestone
+
+Submit the **unmodified starter** first. After the instructor runs round 1, you
+should appear on the leaderboard. Then replace the strategy with your own.
+
+## FAQ
+
+- **"timeout" on the replay page** — your program exceeded the per-turn wall-clock
+  limit (1.0 s) and was killed; the turn was forfeited. Optimize, or parallelize
+  within the core cap (2).
+- **"invalid"** — the engine rejected your move: check the legality rules in
+  PROTOCOL.md (valid sets, tile conservation, ≥ 30-point initial meld). The
+  replay shows the exact board/hand you returned.
+- **"error"** — crash, non-zero exit, or malformed JSON on stdout. stdout must be
+  exactly one JSON document; debug output goes to stderr.
