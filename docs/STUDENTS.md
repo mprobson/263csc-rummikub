@@ -45,8 +45,23 @@ cd my-player        # contains run.sh, player.c, vendor/...
 zip -r ../submission.zip .
 ```
 
+If your zip instead has a single top-level folder (e.g. `cpp/run.sh` — this is
+what macOS Finder produces when you compress the folder), it is unwrapped
+automatically. `__MACOSX/` junk entries are ignored.
+
+Submissions are **smoke-tested at upload**: we run your `run.sh` once against a
+probe turn (30 s budget) and reject the upload with an error message if it
+crashes, hangs, or prints invalid JSON.
+
+At the start of each game your `run.sh` gets one **warm-up invocation** (60 s
+budget, not charged to any turn) — compile into `$TMPDIR` there and the binary
+is cached for the whole game, so the per-turn time limit only covers play.
+
 Only your **latest** submission is active. You can see all your submissions on
-**My submissions**.
+**My submissions** — from there you can also press **Run practice game vs bots**
+to play your active submission against bots right away. Practice games show up
+under **Games** with full replay but do **not** count on the leaderboard (one
+running at a time per student).
 
 ## 4. Play
 
@@ -56,12 +71,16 @@ every turn of every game — your move, its legality, and how long it took.
 
 ## Rules of the game (enforced server-side)
 
+Full explainer with worked examples: **[docs/RULES.md](RULES.md)** — how melding
+works (valid sets, the ≥30-point initial meld, rearranging the board) and how
+scoring works (winner-takes-pot, penalties).
+
 - Board sets: runs (3–13 same color, consecutive) or groups (3–4 same number,
   distinct colors); jokers are wild.
 - First play must put ≥ 30 points from your hand on the board.
 - Tiles are conserved; you may rearrange existing sets.
 - Each turn you get a wall-clock time limit (currently **1.0 s**) and a core cap
-  (currently **2 cores**, hard on the server). Timeout / crash / illegal move /
+  (currently **8 cores**, hard on the server). Timeout / crash / illegal move /
   malformed output ⇒ turn forfeited + penalty draw (currently 1 tile).
 - In persistent mode (`runner.mode: "persistent"`) your process is frozen
   between your turns; flush after every message.
@@ -71,7 +90,8 @@ every turn of every game — your move, its legality, and how long it took.
 - stdout must contain **exactly one JSON document**; debug output goes to stderr.
 - Use the JSON library in your language (see `examples/`); never hand-build JSON.
 - Compiled languages: compile once into `$TMPDIR` and cache the binary there
-  (see `examples/c/run.sh`) so compile time isn't charged to every turn.
+  (see `examples/c/run.sh`). The pre-game warm-up pays the first compile, so
+  compile time is never charged to a turn.
 - The replay page shows the exact stdin your program received — use it to debug.
 
 ## First milestone
@@ -83,9 +103,12 @@ should appear on the leaderboard. Then replace the strategy with your own.
 
 - **"timeout" on the replay page** — your program exceeded the per-turn wall-clock
   limit (1.0 s) and was killed; the turn was forfeited. Optimize, or parallelize
-  within the core cap (2).
+  within the core cap (8).
 - **"invalid"** — the engine rejected your move: check the legality rules in
   PROTOCOL.md (valid sets, tile conservation, ≥ 30-point initial meld). The
   replay shows the exact board/hand you returned.
 - **"error"** — crash, non-zero exit, or malformed JSON on stdout. stdout must be
   exactly one JSON document; debug output goes to stderr.
+- **How is my score computed?** — winner takes the pot: you gain the total value
+  of all opponents' remaining tiles, each opponent loses their own remaining
+  value (jokers count 30). See [docs/RULES.md](RULES.md#scoring).

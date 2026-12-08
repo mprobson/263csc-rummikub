@@ -25,7 +25,7 @@ Each directory is a valid submission as-is (zip it up, or upload the single
 
 ```bash
 cd examples/cpp
-echo '{"game_id":"test","turn":0,"you":"me","you_melded":false,"hand":["5R","6R","7R","1K"],"board":[],"players":[{"id":"me","tiles_left":4}],"rules":{"initial_meld_minimum":30},"limits":{"time_limit_seconds":1.0,"max_cores":2}}' | bash run.sh
+echo '{"game_id":"test","turn":0,"you":"me","you_melded":false,"hand":["5R","6R","7R","1K"],"board":[],"players":[{"id":"me","tiles_left":4}],"rules":{"initial_meld_minimum":30},"limits":{"time_limit_seconds":1.0,"max_cores":8}}' | bash run.sh
 ```
 
 ## Submission format
@@ -43,6 +43,10 @@ echo '{"game_id":"test","turn":0,"you":"me","you_melded":false,"hand":["5R","6R"
   `run.sh` (`python3 player.py`), so plain Python submissions need no zip.
 - Your program runs with the submission directory as its working directory,
   with `HOME` and `TMPDIR` pointed at a writable per-game scratch directory.
+- Uploads are **smoke-tested**: one probe run of `run.sh` with a 30 s budget;
+  crash/hang/invalid output rejects the upload with an error. At each game
+  start there is one extra warm-up invocation (60 s budget, not charged to any
+  turn) so one-time builds don't eat the per-turn limit.
 
 ## Per-turn input (stdin, one JSON document)
 
@@ -62,7 +66,7 @@ echo '{"game_id":"test","turn":0,"you":"me","you_melded":false,"hand":["5R","6R"
     {"id": "bot-easy", "tiles_left": 9}
   ],
   "rules": {"initial_meld_minimum": 30},
-  "limits": {"time_limit_seconds": 1.0, "max_cores": 2}
+  "limits": {"time_limit_seconds": 1.0, "max_cores": 8}
 }
 ```
 
@@ -107,12 +111,15 @@ Either play a move — the **complete new board plus your remaining hand**:
 4. Until you have melded (`you_melded == false`), your play must put **at least
    `rules.initial_meld_minimum` points (30)** from your hand onto the board.
 
+For a fuller explanation of melding and scoring with worked examples, see
+[`RULES.md`](RULES.md).
+
 ## Limits and penalties
 
 - **Time limit**: your program gets `limits.time_limit_seconds` (currently 1.0 s)
   of wall-clock time per turn. On timeout your whole process tree is killed and
   the turn is forfeited.
-- **Core limit**: `limits.max_cores` (currently 2) caps how many CPU cores your
+- **Core limit**: `limits.max_cores` (currently 8) caps how many CPU cores your
   program may use (enforced hard on the Linux server).
 - **Illegal move / crash / malformed output**: the turn is forfeited and you draw
   penalty tiles (currently 1). Every turn outcome is logged and viewable on the
@@ -163,8 +170,9 @@ Rules of persistent mode:
 - Flush stdout before exiting (`fflush(stdout)` in C, `std::endl`/`std::flush` in
   C++) and exit with status 0.
 - Compiled languages: compile **once** into the writable scratch dir (`$TMPDIR`)
-  and cache the binary there — it persists for the whole game, so compile time
-  is not charged against every turn's time limit. See `examples/c/run.sh`.
+  and cache the binary there — it persists for the whole game. The pre-game
+  warm-up invocation pays the first compile, so compile time is not charged
+  against any turn's time limit. See `examples/c/run.sh`.
 - Don't rely on wall-clock time inside your program; the engine kills the whole
   process tree at the deadline.
 - stdout+stderr are capped per turn (64 KiB by default); keep output small.
